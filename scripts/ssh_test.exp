@@ -1,0 +1,12 @@
+#!/usr/bin/expect -f
+set timeout 30
+
+if {![info exists env(PCH_SFTP_HOST)] || ![info exists env(PCH_SFTP_PORT)] || ![info exists env(PCH_SFTP_USER)] || ![info exists env(PCH_SFTP_PASSWORD)]} {
+    puts "Set PCH_SFTP_HOST, PCH_SFTP_PORT, PCH_SFTP_USER, and PCH_SFTP_PASSWORD before testing SSH."
+    exit 1
+}
+
+spawn ssh -o StrictHostKeyChecking=no -p $env(PCH_SFTP_PORT) $env(PCH_SFTP_USER)@$env(PCH_SFTP_HOST) "pwd && ls -la"
+expect "password:"
+send "$env(PCH_SFTP_PASSWORD)\r"
+expect eof
