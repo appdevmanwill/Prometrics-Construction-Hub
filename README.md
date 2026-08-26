@@ -1,66 +1,150 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Prometrics Construction Hub
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The official website and content management system for **Prometrics Construction Hub**, a Nigerian engineering and construction firm based in Sabo-Yaba, Lagos. The public site markets the company's services, projects, and equipment rentals; the built-in admin portal lets staff manage all of that content, receive inquiries, and control site settings without touching code.
 
-## About Laravel
+## Tech Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Backend:** PHP 8.3+, Laravel 13
+- **Frontend:** Blade templates, Tailwind CSS, Vite
+- **Database:** SQLite (local development), MySQL/MariaDB (production)
+- **Auth:** Laravel's session auth for the admin portal, Laravel Sanctum for the JSON API
+- **Email delivery:** FormSubmit (no SMTP server required)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Public site
 
-## Learning Laravel
+| Page | Description |
+| --- | --- |
+| `/` | Home with hero, featured projects, services, team, and contact sections |
+| `/about` | Company story and founder profile |
+| `/services` | Active services pulled from the database |
+| `/projects` | Paginated portfolio with detail pages and image galleries |
+| `/rentals` | Equipment rental/hiring catalog with request form |
+| `/calculators` | Live material estimators: concrete slab volume, structural steel weight, brick quantities |
+| `/quote` | Structured quote request (project type, budget, timeline, location, services) |
+| `/contact` | General inquiry form |
+| `/sitemap.xml`, `/robots.txt` | Auto-generated; respect the section visibility settings |
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+All three forms validate input, store the inquiry in the database, and queue an asynchronous forward to a FormSubmit inbox (separate addresses for operations, quotes, and rentals). Forms are rate-limited (5/minute) and protected by honeypot spam fields.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### Admin portal (`/admin`)
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Dashboard with 7-day inquiry trend and classification charts
+- CRUD for projects (with multi-image galleries), services, rental inventory, team members, testimonials
+- Inquiry inbox (view/delete) — the database copy is the fallback if email delivery ever fails
+- Page content editor, per-profile password change
+- Per-page SEO manager (titles, descriptions, OG images)
+- Audit log viewer with automatic daily pruning after 90 days
+- Site settings: theme colors, hero copy, contact details, social links (rendered in the footer), navigation links, and section show/hide toggles that drive both the homepage and which pages appear in navigation/sitemap
 
-## Laravel Sponsors
+### Roles
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+| Role | Access |
+| --- | --- |
+| Super Admin | Everything, including users, settings, SEO, audit logs |
+| Operations Manager | Operational areas (projects, services, inquiries, inventory, content, team, testimonials) |
+| Operator | No portal access yet — reserved for future staff-facing features |
 
-### Premium Partners
+The last Super Admin account cannot be deleted or demoted, not even by itself.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+A Sanctum-protected JSON API under `/api/*` mirrors projects, services, team members, inquiries, and inventory (Super Admin only: users and site settings).
 
-## Contributing
+## Local Development
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Requirements: PHP 8.3+, Composer, Node.js 20+.
 
-## Code of Conduct
+```bash
+composer install
+npm install
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+cp .env.example .env
+php artisan key:generate
 
-## Security Vulnerabilities
+touch database/database.sqlite   # SQLite is the default local database
+php artisan migrate --seed
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+npm run dev                      # Vite dev server
+php artisan serve                # http://127.0.0.1:8000
+```
 
-## License
+Or run everything at once with `composer dev` (server + queue worker + logs + Vite).
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Log in at `/login` with a seeded or created admin account. Create one manually via `php artisan tinker`:
+
+```php
+App\Models\User::create([
+    'name' => 'Admin',
+    'email' => 'admin@example.com',
+    'password' => 'secret123', // hashed automatically
+    'role' => App\Models\User::ROLE_SUPER_ADMIN,
+]);
+```
+
+> Seeders are idempotent — re-running `php artisan db:seed` will not duplicate records.
+
+## Email Delivery (FormSubmit)
+
+Form submissions are stored locally, then forwarded from a queued job (`App\Jobs\SendInquiryToFormSubmit`) to FormSubmit endpoints configured in `.env`:
+
+```
+FORMSUBMIT_OPERATIONS_ENDPOINT=https://formsubmit.co/operations@...
+FORMSUBMIT_QUOTE_ENDPOINT=https://formsubmit.co/quote@...
+FORMSUBMIT_RENTALS_ENDPOINT=https://formsubmit.co/rentals@...
+```
+
+Two operational notes:
+
+1. **Queue worker required.** With the default `QUEUE_CONNECTION=database`, a worker must run for emails to go out: `php artisan queue:work` (supervise it in production). Failed deliveries retry with backoff and are logged.
+2. **First-use confirmation.** FormSubmit requires confirming each receiving inbox once — send a real submission per endpoint and approve the confirmation email.
+
+## Production Deployment (MySQL)
+
+1. Point the web root at `public/`, serve over HTTPS.
+2. In `.env`: set `APP_ENV=production`, `APP_DEBUG=false`, a strong `APP_KEY`, the HTTPS `APP_URL`, then switch the database block to MySQL:
+
+   ```
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=prometrics
+   DB_USERNAME=prometrics_user
+   DB_PASSWORD=<private password>
+   ```
+
+   The MySQL connection uses `utf8mb4` and strict mode by default; create the database and user first.
+
+3. Build and migrate:
+
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   npm ci && npm run build       # or deploy public/build directly
+   php artisan migrate --force
+   php artisan storage:link
+   php artisan optimize          # config, routes, views
+   php artisan db:seed --force   # first deployment only
+   ```
+
+4. Run two long-lived processes (supervisor/systemd):
+   - Queue worker: `php artisan queue:work` — delivers inquiry emails
+   - Scheduler: `php artisan schedule:run` every minute (one cron line) — prunes audit logs
+
+5. Before each release run the release checks below.
+
+## Security Notes
+
+Global middleware adds CSP, HSTS (over HTTPS), `X-Frame-Options`, `X-Content-Type-Options`, Referrer-Policy, Permissions-Policy, COOP/CORP headers, and strips `X-Powered-By`. Login and public forms are throttled. Uploads are MIME-restricted (no SVGs), CMS output is sanitized, API routes require Sanctum tokens plus role checks, and Super Admin APIs are additionally gated.
+
+No application is "hack proof": keep credentials out of the repo, rotate any secret that was ever exposed, keep dependencies patched, configure backups and uptime monitoring, and alert on repeated login failures.
+
+## Testing & Release Checks
+
+```bash
+php artisan test                          # feature suite (RBAC, forms, sitemap, security headers)
+composer audit                            # PHP dependency advisories
+npm audit --audit-level=moderate          # JS dependency advisories
+npm run build                             # production asset build
+php artisan route:list --except-vendor    # sanity-check registered routes
+```
+
+Run all of them before deploying. See `PCH_completion_security_report.md` for the history of the hardening work.

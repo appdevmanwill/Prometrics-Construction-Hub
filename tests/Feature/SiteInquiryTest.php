@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendInquiryToFormSubmit;
 use App\Models\Inquiry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class SiteInquiryTest extends TestCase
@@ -118,5 +120,40 @@ class SiteInquiryTest extends TestCase
 
         $this->assertDatabaseCount('inquiries', 0);
         Http::assertNothingSent();
+    }
+
+    public function test_inquiry_delivery_is_dispatched_as_queued_job(): void
+    {
+        Http::fake();
+        Queue::fake();
+
+        $this->post('/contact', [
+            'name' => 'Queued Sender',
+            'email' => 'queued@example.com',
+            'subject' => 'Queue Check',
+            'message' => 'Delivery should be queued, not synchronous.',
+        ])->assertStatus(302)->assertSessionHas('success');
+
+        $inquiry = Inquiry::where('email', 'queued@example.com')->firstOrFail();
+
+        Queue::assertPushed(
+            SendInquiryToFormSubmit::class,
+            fn (SendInquiryToFormSubmit $job) => $job->inquiry->is($inquiry) && $job->type === 'General Inquiry'
+        );
+        Http::assertNothingSent();
+    }
+
+    public function test_contact_rejects_invalid_payload(): void
+    {
+        Queue::fake();
+
+        $this->post('/contact', [
+            'name' => '',
+            'email' => 'not-an-email',
+            'message' => '',
+        ])->assertSessionHasErrors(['name', 'email', 'message']);
+
+        $this->assertDatabaseCount('inquiries', 0);
+        Queue::assertNothingPushed();
     }
 }

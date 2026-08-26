@@ -129,6 +129,18 @@
                     <p class="mt-5 text-gray-400 text-sm leading-relaxed max-w-xs">
                         {{ $siteSettings->meta_description ?? 'Engineering excellence and structural integrity for modern infrastructure development.' }}
                     </p>
+                    @if(!empty($siteSettings->social_links))
+                    <div class="mt-6 flex flex-wrap gap-2">
+                        @foreach($siteSettings->social_links as $social)
+                            @if(!empty($social['url']))
+                            <a href="{{ $social['url'] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $social['platform'] ?? 'Social link' }}"
+                               class="inline-flex items-center px-3 py-1.5 rounded-full border border-white/10 bg-white/5 text-xs font-medium text-gray-300 hover:text-white hover:bg-white/10 transition-colors">
+                                {{ $social['platform'] ?? 'Link' }}
+                            </a>
+                            @endif
+                        @endforeach
+                    </div>
+                    @endif
                 </div>
 
                 {{-- Column 2: Quick Links --}}

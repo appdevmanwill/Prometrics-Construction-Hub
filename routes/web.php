@@ -17,13 +17,16 @@ Route::post('/contact', [PageController::class, 'submitContact'])->middleware('t
 Route::get('/quote', [PageController::class, 'quote'])->name('quote');
 Route::post('/quote', [PageController::class, 'submitQuote'])->middleware('throttle:5,1')->name('quote.submit');
 
+Route::get('/sitemap.xml', [PageController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [PageController::class, 'robots'])->name('robots');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [PageController::class, 'login'])->name('login');
     Route::post('/login', [PageController::class, 'authenticate'])->middleware('throttle:5,1')->name('login.submit');
 });
 
 Route::post('/logout', [PageController::class, 'logout'])->name('logout');
-Route::get('/admin/login', function() { return redirect()->route('login'); });
+Route::get('/admin/login', [PageController::class, 'adminLogin']);
 
 // Admin Routes
 use App\Http\Controllers\Admin\DashboardController;
@@ -40,7 +43,9 @@ use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\TeamController;
 use App\Http\Controllers\Admin\TestimonialController;
 
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+// admin.role (no arguments) requires Super Admin or Operations Manager;
+// Operator accounts are reserved for future staff-facing features.
+Route::middleware(['auth', 'admin.role'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('projects', ProjectController::class)->except(['show']);

@@ -4,10 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 
+use App\Jobs\SendInquiryToFormSubmit;
 use App\Models\Project;
 use App\Models\Inquiry;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class PageController extends Controller
 {
@@ -56,6 +55,69 @@ class PageController extends Controller
     public function contact()
     {
         return view('pages.contact');
+    }
+
+    public function adminLogin()
+    {
+        return redirect()->route('login');
+    }
+
+    public function sitemap()
+    {
+        $settings = \App\Models\SiteSetting::current();
+        $base = rtrim(config('app.url'), '/');
+        $lastmod = now()->toAtomString();
+
+        $paths = collect([
+            '/',
+            '/about',
+            '/contact',
+            '/quote',
+        ]);
+
+        if ($settings->show_services) {
+            $paths->push('/services');
+        }
+        if ($settings->show_projects) {
+            $paths->push('/projects');
+        }
+        if ($settings->show_rentals) {
+            $paths->push('/rentals');
+        }
+        if ($settings->show_estimator) {
+            $paths->push('/calculators');
+        }
+
+        $urls = $paths->map(fn (string $path) => ['loc' => $base . $path, 'lastmod' => $lastmod]);
+
+        if ($settings->show_projects) {
+            Project::query()
+                ->latest('updated_at')
+                ->limit(1000)
+                ->get(['id', 'updated_at'])
+                ->each(fn (Project $project) => $urls->push([
+                    'loc' => route('projects.show', ['project' => $project]),
+                    'lastmod' => $project->updated_at?->toAtomString() ?? $lastmod,
+                ]));
+        }
+
+        return response()
+            ->view('sitemap', ['urls' => $urls], 200)
+            ->header('Content-Type', 'application/xml');
+    }
+
+    public function robots()
+    {
+        $lines = [
+            'User-agent: *',
+            'Allow: /',
+            'Disallow: /admin/',
+            'Disallow: /login',
+            '',
+            'Sitemap: ' . route('sitemap'),
+        ];
+
+        return response(implode(PHP_EOL, $lines), 200, ['Content-Type' => 'text/plain']);
     }
 
     public function login()
@@ -180,44 +242,12 @@ class PageController extends Controller
         return back()->with('success', 'Your rental request has been submitted successfully. Our operations team will contact you shortly.');
     }
 
+    /**
+     * Delivery is queued so form submissions return instantly; the database
+     * queue worker forwards each inquiry to its FormSubmit inbox.
+     */
     private function sendInquiryMail(Inquiry $inquiry, string $type): void
     {
-        try {
-            $endpoint = match ($type) {
-                'Quote Request' => config('services.formsubmit.quote_endpoint'),
-                'Rental/Hiring Request' => config('services.formsubmit.rentals_endpoint'),
-                default => config('services.formsubmit.operations_endpoint'),
-            };
-
-            if (!$endpoint) {
-                throw new \RuntimeException('FormSubmit endpoint is not configured.');
-            }
-
-            Http::timeout(8)
-                ->retry(2, 250)
-                ->withHeaders([
-                    'User-Agent' => 'PrometricsConstructionHub/1.0',
-                    'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                ])
-                ->asForm()
-                ->post($endpoint, [
-                    'Name' => $inquiry->name,
-                    'Email' => $inquiry->email,
-                    'Phone' => $inquiry->phone ?: 'N/A',
-                    'Inquiry Type' => $type,
-                    'Subject' => $inquiry->subject ?: $type,
-                    'Message' => $inquiry->message,
-                    '_subject' => 'PCH ' . $type . ': ' . ($inquiry->subject ?: 'Website Submission'),
-                    '_captcha' => 'false',
-                    '_template' => 'table',
-                    '_autoresponse' => 'Thank you for contacting Prometrics Construction Hub. We received your request and our team will contact you shortly.',
-                ])
-                ->throw();
-        } catch (\Throwable $e) {
-            Log::error('FormSubmit inquiry delivery failed: ' . $e->getMessage(), [
-                'inquiry_id' => $inquiry->id,
-                'type' => $type,
-            ]);
-        }
+        SendInquiryToFormSubmit::dispatch($inquiry, $type);
     }
 }
